@@ -151,9 +151,11 @@ def log_memory(stage: str):
     )
     return mem
 
-# Measured, not estimated: the completion line reports the anon delta across get_whisper_model(), and the first
-# run that reported it put tiny.en INT8 at 75MB. The 150 previously here was a single post-load sample read
-# against an idle-worker baseline, and it double-charged every affordability check that ran.
+# n=1, hand-copied. The completion line measures the anon delta across get_whisper_model() on every run, and the
+# first run that reported it put tiny.en INT8 at 75MB. That per-run measurement is displayed and never fed back
+# into this constant, so the affordability check below is steered by a single sample that is one run old by
+# construction. The 150 previously here was a single post-load sample read against an idle-worker baseline, and it
+# double-charged every affordability check that ran.
 WHISPER_LOAD_COST_MB = int(os.environ.get("WHISPER_LOAD_COST_MB", "75"))
 WHISPER_DECODE_MB_PER_MINUTE = int(os.environ.get("WHISPER_DECODE_MB_PER_MINUTE", "5"))
 
@@ -408,7 +410,7 @@ def process_video_task(self, video_path: str, original_filename: str):   #self: 
         completion_message = f"Successfully indexed {len(formatted_chunks)} video segments with timestamps"
         if peak_seen.get("container_anon_mb") and peak_seen.get("limit_mb"):
             completion_message += (
-                f" (container peaked at {peak_seen['container_anon_mb']}MB anon / "
+                f" (highest reading sampled: {peak_seen['container_anon_mb']}MB anon / "
                 f"{peak_seen.get('container_hard_mb', peak_seen['container_anon_mb'])}MB incl. tmpfs "
                 f"of {peak_seen['limit_mb']}MB; weights {peak_seen.get('model_load_mb', 0)}MB on top of "
                 f"{peak_seen.get('preload_cost_mb', 0)}MB pre-load)"
